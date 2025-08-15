@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import ReactGA from 'react-ga4'; // <-- 1. IMPORT THE LIBRARY
 import Header from './components/Header';
 import Controls from './components/Controls';
 import PracticeArea from './components/PracticeArea';
@@ -8,7 +9,26 @@ import SongEditor from './components/SongEditor';
 import { songData } from './song-data';
 import './App.css';
 
+// -- 2. INITIALIZE GOOGLE ANALYTICS --
+// Replace with the Measurement ID you just copied
+const GA_MEASUREMENT_ID = "G-XXXXXXXXXX"; 
+if (GA_MEASUREMENT_ID && GA_MEASUREMENT_ID !== "G-XXXXXXXXXX") {
+  ReactGA.initialize(GA_MEASUREMENT_ID);
+}
+
 function App() {
+  // ... (all your existing state variables)
+
+  // -- 3. SEND THE INITIAL PAGEVIEW --
+  // This effect runs only once when the app first loads
+  useEffect(() => {
+    if (GA_MEASUREMENT_ID && GA_MEASUREMENT_ID !== "G-2CGJJHQWVZ") {
+      ReactGA.send({ hitType: "pageview", page: window.location.pathname, title: "StrumSync App" });
+    }
+  }, []);
+
+  // ... (the rest of your App.jsx file is exactly the same)
+
   const [allSongs, setAllSongs] = useState(songData);
   const [selectedSongId, setSelectedSongId] = useState('riptide');
   const [isPlaying, setIsPlaying] = useState(false);
@@ -20,18 +40,14 @@ function App() {
   const [activeStrumIndex, setActiveStrumIndex] = useState(-1);
   const [activeStrumPattern, setActiveStrumPattern] = useState(allSongs[selectedSongId].strumPattern);
   const [isPracticeMode, setIsPracticeMode] = useState(false);
+
   const audioContextRef = useRef();
   const currentSong = allSongs[selectedSongId];
 
-  // --- LOGIC FIX IS HERE ---
-  // This effect was previously combined, causing the bug. Now it's split into two.
-
-  // Effect 1: Set the default strum pattern ONLY when the song changes.
   useEffect(() => {
     setActiveStrumPattern(currentSong.strumPattern);
   }, [currentSong]);
 
-  // Effect 2: Update the "sticky" chord diagram ONLY when the lyric line changes.
   useEffect(() => {
     if (currentSong && currentSong.sequence[currentChordIndex]) {
       const newChord = currentSong.sequence[currentChordIndex].chord;
@@ -39,8 +55,6 @@ function App() {
     }
   }, [currentChordIndex, currentSong]);
   
-  // --- END OF FIX ---
-
   useEffect(() => {
     const savedSongs = localStorage.getItem('strumsync_custom_songs');
     if (savedSongs) setAllSongs(prevSongs => ({ ...prevSongs, ...JSON.parse(savedSongs) }));
@@ -57,7 +71,6 @@ function App() {
       const ticksPerMeasure = 8;
       const eighthNoteDuration = 60 / tempo / 2;
       let tickCount = 0;
-
       const gameTick = () => {
         const tickInMeasure = tickCount % ticksPerMeasure;
         if (tickInMeasure < strums.length) {
@@ -81,38 +94,28 @@ function App() {
         }
         tickCount++;
       };
-
       const interval = setInterval(gameTick, eighthNoteDuration * 1000);
       gameTick();
-
       return () => {
         clearInterval(interval);
         setActiveStrumIndex(-1);
       };
     }
   }, [isPlaying, tempo, currentSong, activeStrumPattern]);
- const handlePracticeModeToggle = () => {
-    // For now, it just shows an alert. Later, we'll enable the mic here.
-    alert("Interactive Practice Mode is coming soon! For now, the microphone is disabled.");
-    // We keep the state false so the toggle doesn't actually "stick" on.
-    // To make it a real toggle, you would use: setIsPracticeMode(prev => !prev);
-  };
+
   const handleScrubberChange = (newIndex) => {
     setIsPlaying(false);
     setCurrentChordIndex(newIndex);
   };
-
   const handleSaveSong = (songId, newSong) => {
     const savedSongsJSON = localStorage.getItem('strumsync_custom_songs');
     const customSongs = savedSongsJSON ? JSON.parse(savedSongsJSON) : {};
     const updatedCustomSongs = { ...customSongs, [songId]: newSong };
-    
     localStorage.setItem('strumsync_custom_songs', JSON.stringify(updatedCustomSongs));
     setAllSongs(prevSongs => ({ ...prevSongs, ...updatedCustomSongs }));
     setSelectedSongId(songId);
     setIsModalOpen(false);
   };
-
   const handleSongChange = (newSongId) => {
     if (newSongId === 'add-new-song') {
       setIsModalOpen(true);
@@ -124,24 +127,27 @@ function App() {
       setDisplayedChord(allSongs[newSongId].sequence[0].chord || '');
     }
   };
-
   const handleStrumPatternChange = (newPattern) => {
     setActiveStrumPattern(newPattern);
   };
-  
   const handleThemeToggle = () => setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
-  
   const handlePlayToggle = () => { 
     if (!isPlaying) {
       setCurrentChordIndex(0); 
       setDisplayedChord(currentSong.sequence[0].chord || '');
+      ReactGA.event({ category: 'Player', action: 'Clicked Play', label: currentSong.title });
     }
     setIsPlaying(!isPlaying); 
+  };
+  const handlePracticeModeToggle = () => {
+    alert("Interactive Practice Mode is coming soon! For now, the microphone is disabled.");
   };
   
   return (
     <div className="app-container">
-      <Header><ThemeToggle theme={theme} onToggle={handleThemeToggle} /></Header>
+      <Header>
+        <ThemeToggle theme={theme} onToggle={handleThemeToggle} />
+      </Header>
       <main>
         <Controls
           isPlaying={isPlaying}
@@ -173,5 +179,4 @@ function App() {
     </div>
   );
 }
-
 export default App;
